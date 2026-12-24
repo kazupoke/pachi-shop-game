@@ -1,7 +1,7 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Bar } from "../components/Bar";
 import { Body } from "../components/Body";
-import { nameOf, ShareButton } from "../components/Share";
+import { nameOf, SharePanel } from "../components/Share";
 import { renewKeys } from "../data/machines";
 import { decodeDoc, encodeDoc } from "../lib/codec";
 import { replace } from "../lib/nav";
@@ -33,20 +33,39 @@ export function OpenLink({ text }: { text: string }) {
     return d && renewKeys(d);
   }, [text]);
   useStore(); // 入れた・入れ替えたあとに描き直す
+  const name = doc && nameOf(doc);
+  useEffect(() => {
+    if (!name) return;
+    const before = document.title;
+    document.title = name; // ブックマークや履歴で見分けられるように
+    return () => void (document.title = before);
+  }, [name]);
   if (!doc) return <Missing text="リンクが途中で切れているようです。送った人に、もう一度送ってもらってください。" />;
   const had = findSaved(doc.id);
   const same = had && encodeDoc(had.doc) === encodeDoc(doc);
   return (
     <>
-      <Bar title={kindName(doc)} />
+      <Bar title={kindName(doc)}>
+        {had?.mine && (
+          <a className="btn" href={`#/e/${doc.id}`}>
+            直す
+          </a>
+        )}
+      </Bar>
       <main className="page">
+        {had?.mine && (
+          <SharePanel
+            doc={doc}
+            lead={
+              same
+                ? "この内容で確定しました。このリンクの中身はもう変わりません。直したら、もう一度「確定」で新しいリンクになります。"
+                : "前に確定した内容です。いまの作りかけとは中身が違います。"
+            }
+          />
+        )}
         <Body doc={doc} />
         <div className="actions">
-          {had?.mine ? (
-            <a className="btn main wide" href={`#/e/${doc.id}`}>
-              自分が作った物です。続きを作る
-            </a>
-          ) : same ? (
+          {had?.mine ? null : same ? (
             <p className="sub" role="status">
               一覧に入っています。
             </p>
@@ -65,11 +84,10 @@ export function OpenLink({ text }: { text: string }) {
 export function OpenSaved({ saved: { doc } }: { saved: Saved }) {
   return (
     <>
-      <Bar title={kindName(doc)}>
-        <ShareButton doc={doc} />
-      </Bar>
+      <Bar title={kindName(doc)} />
       <main className="page">
         <Body doc={doc} />
+        <SharePanel doc={doc} lead="このリンクで、ほかの人にも同じ内容を見せられます。" />
         <div className="actions">
           <CopyButton doc={doc} />
           <DeleteButton doc={doc} />

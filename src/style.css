@@ -196,13 +196,7 @@ article > .fine { margin-top: 12px; }
 .ghost b { position: absolute; left: -26px; top: -60px; width: 52px; padding: 4px 0; text-align: center; border-radius: 4px; background: #a3182b; color: #fff; }
 .dragging { cursor: grabbing; }
 
-.sheet { width: 100%; max-width: 480px; margin: auto auto 0; padding: 0; border: 0; border-radius: 12px 12px 0 0; color: inherit; background: var(--panel); }
-.sheet::backdrop { background: rgb(0 0 0 / 0.65); }
-.sheet-in { display: grid; gap: 10px; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
-.sheet h2 { font-size: 18px; }
-.sheet .url { color: var(--soft); }
 
-@media (min-width: 640px) { .sheet { margin: auto; border-radius: 12px; } }
 @media (min-width: 900px) {
   .edit { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 440px; }
   .edit .bar { grid-column: 1 / -1; }
@@ -220,3 +214,9 @@ article > .fine { margin-top: 12px; }
 .board .tier .plate { font-size: 0; }
 @media (min-width: 900px) { .board .tier .tiles { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); } }
 article .tier .tiles { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); }
+
+/* 確定した物のリンク */
+.share { display: grid; gap: 10px; margin-bottom: 16px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.share .url { min-width: 0; color: var(--soft); }
+.share-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.share-buttons .main { grid-column: 1 / -1; }

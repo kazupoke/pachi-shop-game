@@ -1,10 +1,11 @@
 import { Fragment, useMemo, useRef, useState } from "react";
-import { ShareButton } from "../components/Share";
 import { Shelf } from "../components/Shelf";
 import { Picture, Tile } from "../components/Tile";
 import { machine } from "../data/machines";
 import * as board from "../lib/board";
+import { encodeDoc } from "../lib/codec";
 import { useDrag, type Over } from "../lib/drag";
+import { go } from "../lib/nav";
 import { saveDoc } from "../lib/store";
 import { LEN, MAX_COUNT, MAX_ITEMS, MAX_ROWS, SIGN_COLORS, type Doc, type ItemKey } from "../lib/types";
 import { DeleteButton } from "./View";
@@ -74,7 +75,9 @@ export function Edit({ doc }: { doc: Doc }) {
           1つ戻す
         </button>
         <div className="bar-right">
-          <ShareButton doc={doc} />
+          <button className="btn main" disabled={!board.allItems(doc).length} onClick={() => go("v/" + encodeDoc(doc))}>
+            確定
+          </button>
         </div>
       </header>
 

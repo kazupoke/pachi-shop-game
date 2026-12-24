@@ -34,7 +34,7 @@ export function App() {
     <>
       {failed && (
         <p className="warn" role="alert">
-          この端末に保存できませんでした。閉じる前に「見せる」でリンクを控えてください。
+          この端末に保存できませんでした。閉じる前に「確定」でリンクにしてください。
         </p>
       )}
       {body}
