@@ -220,3 +220,32 @@ article .tier .tiles { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr
 .share .url { min-width: 0; color: var(--soft); }
 .share-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 .share-buttons .main { grid-column: 1 / -1; }
+
+/* コーナーの見出し。消す・変えるはいつも見える所に */
+.row-head { display: flex; align-items: center; min-width: 0; }
+.shop .row-head { gap: 6px; padding-right: 6px; background: var(--card); border-bottom: 1px solid var(--line); }
+.shop .row-head .row-label { flex: 1; min-width: 0; border: 0; }
+.shop .row-head .btn { flex: none; }
+.tier .row-head { align-items: stretch; }
+.tier .row-head .row-label { width: 100%; }
+.notice { position: sticky; bottom: 0; z-index: 2; margin-top: 8px; padding: 10px 12px; border-left: 4px solid var(--blue); background: var(--card); }
+
+/* 台数は画像の下に帯で出す。棚だけは角に小さく */
+.count { position: static; display: block; margin-top: 3px; padding: 1px 0; font-size: 17px; line-height: 1.3; }
+.shelf-list .count { position: absolute; margin: 0; padding: 0 5px; font-size: 14px; }
+
+/* 機種名と台数の一覧 */
+.look { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.look button { min-height: 44px; border: 0; background: var(--panel); color: var(--soft); font-weight: 700; }
+.look [aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.tables { display: grid; gap: 16px; margin-top: 12px; }
+.tables table { width: 100%; border-collapse: collapse; background: var(--panel); }
+.tables caption { padding: 8px 10px; background: var(--card); text-align: left; }
+.tables caption span { color: var(--gold); font: 400 18px var(--pop); }
+.tables caption small { float: right; color: var(--ink); font-size: 15px; line-height: 1.7; }
+.tables th, .tables td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+.tables thead th { color: var(--soft); font-size: 13px; }
+.tables tbody th { font-weight: 600; overflow-wrap: anywhere; }
+.tables tbody small { display: block; color: var(--soft); font-size: 12px; font-weight: 400; }
+.tables td, .tables thead th:last-child { width: 84px; text-align: right; white-space: nowrap; }
+.tables td b { margin-right: 2px; color: var(--gold); font-size: 22px; }

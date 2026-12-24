@@ -20,11 +20,13 @@ export function Edit({ doc }: { doc: Doc }) {
   const [target, setTarget] = useState<number | null>(shop ? null : 0);
   const [selected, setSelected] = useState<Selected>(null);
   const [wide, setWide] = useState(false);
+  const [notice, setNotice] = useState("");
   const past = useRef<Doc[]>([]);
 
   const change = (next: Doc) => {
     if (next === doc) return;
     past.current = [...past.current.slice(-29), doc];
+    setNotice("");
     saveDoc(next, true);
   };
   /** 文字を打つ所は 1 字ずつ「戻す」に積まない */
@@ -33,6 +35,7 @@ export function Edit({ doc }: { doc: Doc }) {
     const last = past.current.pop();
     if (!last) return;
     setSelected(null);
+    setNotice("");
     if (target !== null && target >= last.rows.length) setTarget(shop ? null : 0);
     saveDoc({ ...last, title: doc.title, by: doc.by, note: doc.note }, true);
   };
@@ -63,6 +66,18 @@ export function Edit({ doc }: { doc: Doc }) {
 
   const counts = useMemo(() => new Map(board.allItems(doc).map((i) => [i.key, i.count])), [doc]);
   const item = selected && "key" in selected ? board.allItems(doc).find((i) => i.key === selected.key) : undefined;
+  const removeRow = (i: number) => {
+    const { label, items } = doc.rows[i];
+    const to = doc.rows[i > 0 ? i - 1 : 1];
+    change(board.removeRow(doc, i));
+    setSelected(null);
+    setTarget(shop ? null : 0);
+    setNotice(
+      `「${label || "名前なし"}」を消しました。` +
+        (items.length ? `中の${items.length}機種は「${to.label || "名前なし"}」へ移しました。` : "") +
+        "「1つ戻す」で元に戻せます。"
+    );
+  };
   const row = selected && "row" in selected && doc.rows[selected.row] ? selected.row : -1;
 
   return (
@@ -102,6 +117,7 @@ export function Edit({ doc }: { doc: Doc }) {
             let n = 0;
             return (
               <section className="row" key={i} data-row={i} data-target={target === i} data-over={spot >= 0}>
+                <div className="row-head">
                 <button
                   className="row-label"
                   data-tone={shop ? undefined : i % 8}
@@ -113,9 +129,32 @@ export function Edit({ doc }: { doc: Doc }) {
                   }}
                 >
                   <span>{r.label || "—"}</span>
-                  {target === i && <small>名前など</small>}
+                  {!shop && target === i && <small>変更・消す</small>}
                   {shop && <small>{r.items.reduce((a, x) => a + x.count, 0)}台</small>}
                 </button>
+                {shop && (
+                  <>
+                    <button
+                      className="btn small"
+                      aria-label={`${r.label || "名前なし"}の名前と並びを変える`}
+                      onClick={() => {
+                        setTarget(i);
+                        setSelected({ row: i });
+                      }}
+                    >
+                      変更
+                    </button>
+                    <button
+                      className="btn small danger"
+                      aria-label={`${r.label || "名前なし"}を消す`}
+                      disabled={doc.rows.length < 2}
+                      onClick={() => removeRow(i)}
+                    >
+                      消す
+                    </button>
+                  </>
+                )}
+                </div>
                 <ul className="tiles">
                   {r.items.map((x) => {
                     const mark = x.key !== held && n++ === spot;
@@ -130,7 +169,7 @@ export function Edit({ doc }: { doc: Doc }) {
                             aria-pressed={item?.key === x.key}
                             onClick={() => setSelected(item?.key === x.key ? null : { key: x.key })}
                           >
-                            <Tile k={x.key} count={shop ? x.count : 1} />
+                            <Tile k={x.key} count={shop ? x.count : undefined} />
                           </button>
                         </li>
                       </Fragment>
@@ -143,6 +182,11 @@ export function Edit({ doc }: { doc: Doc }) {
             );
           })}
         </div>
+        {notice && (
+          <p className="notice" role="status">
+            {notice}
+          </p>
+        )}
         <button
           className="btn wide-btn"
           disabled={doc.rows.length >= MAX_ROWS}
@@ -269,11 +313,7 @@ export function Edit({ doc }: { doc: Doc }) {
             <button
               className="btn small danger"
               disabled={doc.rows.length < 2}
-              onClick={() => {
-                change(board.removeRow(doc, row));
-                setSelected(null);
-                setTarget(shop ? null : 0);
-              }}
+              onClick={() => removeRow(row)}
             >
               {rowName}を消す
             </button>

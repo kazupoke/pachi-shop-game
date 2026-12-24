@@ -123,7 +123,7 @@ export function Shelf({ counts, full, wide, setWide, onTap }: Props) {
             return (
               <li key={m.key}>
                 <button className="tile" data-key={m.key} data-on={n > 0} disabled={full && !n} onClick={() => onTap(m.key)}>
-                  <Tile k={m.key} count={n} fresh />
+                  <Tile k={m.key} count={n > 1 ? n : undefined} fresh />
                   {n > 0 && <span className="on">置いた</span>}
                 </button>
               </li>

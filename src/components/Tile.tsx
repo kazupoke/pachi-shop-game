@@ -26,14 +26,14 @@ export function Picture({ k }: { k: ItemKey }) {
   );
 }
 
-/** 画像と名前の 1 台分 */
-export function Tile({ k, count = 1, fresh = false }: { k: ItemKey; count?: number; fresh?: boolean }) {
+/** 画像と名前の 1 台分。count を渡すと、1 台でも台数を出す */
+export function Tile({ k, count, fresh = false }: { k: ItemKey; count?: number; fresh?: boolean }) {
   const m = machine(k);
   const mark = fresh ? freshness(m) : "";
   return (
     <>
       <Picture k={k} />
-      {count > 1 && <span className="count">{count}台</span>}
+      {count !== undefined && <span className="count">{count}台</span>}
       {mark && <span className="fresh">{mark}</span>}
       <span className="name">{m.name}</span>
     </>
