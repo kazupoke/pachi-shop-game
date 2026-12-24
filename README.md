@@ -1,52 +1,32 @@
-# マイパチ店 (Pachi Shop Builder)
+# マイパチ店
 
-パチンコ店経営シミュレータ。Vite + React + TypeScript + Tailwind で構築し、将来 Capacitor で iOS/Android ネイティブアプリ化を予定。
+仲間内で遊ぶための簡単なページ。できる事は 2 つだけ。
+
+1. 機種の **Tier 表**を作って見せ合う
+2. **自分の店**（置いている機種と台数）を作って、一覧で見る
+
+ログイン・サーバー・課金・広告・ゲーム性は無し（2026-12-25 KAZU さん「ゲーム性を高めるアプリではなく、もう少し単純なアプリ」「仲間内で少し遊ぶだけ」）。
+
+## しくみ
+- 作った物はその端末のブラウザの中（localStorage `pachi-docs-v1`）だけに保存する
+- 「見せる」は中身を短い文字列にしてリンクの `#` の後ろに入れる（`src/lib/codec.ts`）。サーバーには送られない
+- もらったリンクは「自分の一覧に入れる」で残せる。同じ物を直して送り直すと、相手は入れ替えられる
+- 画面の切り替えは `#` だけで行う（GitHub Pages は他の住所を直接開くと 404 になるため）
+
+## 決まり
+- このリポジトリは**公開**。`NitoTool_PachiData` のデータなど、独自に集めた物を入れない
+- 機種データ（`src/data/machines.json`）は機種名・メーカー・導入年だけ。**画像・説明文・人気の数字は入れない**
+- 機種の番号 `n` は送ったリンクに入っているので、**変えない・使い回さない**。足すときは最大の次の番号から
+- リンクの形を変えるときは `VERSION` を上げ、前の版も読めるようにする
+- `public/sw.js` は、前の版が端末に残した仕組みを片付けるための物。消さない
+- `main` に push すると GitHub Actions が公開する。push は KAZU さんの OK の後
 
 ## 開発
-
-```bash
-cd game
-npm install
-npm run dev          # LAN公開 (0.0.0.0) + QRコード表示。スマホから即アクセス可
-npm run dev:local    # localhost のみ
-npm run build        # 本番ビルド
-npm run typecheck    # 型チェックのみ
+```
+npm ci
+npm run dev        # 手元だけ。宅内のスマホから見るときは npm run dev:lan
+npm test
+npm run build
 ```
 
-初回起動時、ターミナルに LAN URL の QR コードが出るのでスマホで読み取ればそのまま実機確認できます。
-
-## モバイルプレビュー
-
-- LAN 実機確認がメイン（最も信頼できる）
-- PC 上で複数デバイス同時確認したいときは `http://localhost:5173/dev/preview` を開く
-  - iPhone 15 / iPhone SE / Pixel 8 / iPad mini を iframe で並べて表示
-  - 起点パス・向き・拡大率切替可能
-
-## ディレクトリ
-
-```
-game/
-├── src/
-│   ├── main.tsx              エントリ
-│   ├── router.tsx            ルーティング
-│   ├── components/           共通コンポーネント
-│   ├── routes/               画面
-│   │   ├── Home.tsx
-│   │   ├── MyShop.tsx
-│   │   ├── Collection.tsx
-│   │   ├── Gacha.tsx
-│   │   ├── Favorites.tsx     好きな台ランキング (FML)
-│   │   ├── MysteryShopper.tsx
-│   │   ├── ShopView.tsx      /s/:shopId 他人の店ビュー
-│   │   └── dev/Preview.tsx   開発用デバイスプレビュー
-│   ├── stores/               Zustand (永続化あり)
-│   ├── data/                 機種モックデータ
-│   ├── lib/                  型・ストレージ・ID生成
-│   └── styles/
-├── public/
-└── vite.config.ts
-```
-
-## 設計ドキュメント
-
-仕様書: `../docs/GAME_SPEC.md`
+前の経営ゲームの形は、手元のタグ `archive/keiei-game-20261225`。
