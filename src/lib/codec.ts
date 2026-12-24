@@ -12,12 +12,12 @@ import {
   MAX_ROWS,
   SIGN_COLORS,
   type Doc,
+  type Item,
   type ItemKey,
-  type ShopItem,
-  type TierRow,
+  type Row,
 } from "./types.ts";
 
-const VERSION = 1;
+const VERSION = 2;
 
 class Writer {
   bytes: number[] = [];
@@ -91,20 +91,15 @@ export function encodeDoc(doc: Doc): string {
   w.str(doc.id);
   w.str(doc.title);
   w.str(doc.by);
-  if (doc.kind === "tier") {
-    w.int(doc.rows.length);
-    for (const row of doc.rows) {
-      w.str(row.label);
-      w.int(row.items.length);
-      row.items.forEach((k) => w.item(k));
-    }
-  } else {
-    w.str(doc.note);
-    w.int(doc.color);
-    w.int(doc.items.length);
-    for (const it of doc.items) {
+  w.str(doc.note);
+  w.int(doc.color);
+  w.int(doc.rows.length);
+  for (const row of doc.rows) {
+    w.str(row.label);
+    w.int(row.items.length);
+    for (const it of row.items) {
       w.item(it.key);
-      w.int(it.count);
+      if (doc.kind === "shop") w.int(it.count);
     }
   }
   let bin = "";
@@ -117,42 +112,35 @@ export function decodeDoc(text: string): Doc | null {
   try {
     const bin = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
     const r = new Reader(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
-    if (r.int(127) !== VERSION) return null;
-    const kind = r.int(1);
+    const version = r.int(VERSION);
+    if (version < 1) return null;
+    const kind = r.int(1) === 0 ? "tier" : "shop";
     const id = r.str(16);
     const title = r.str(LEN.title);
     const by = r.str(LEN.by);
     if (!id) return null;
 
     const seen = new Set<ItemKey>();
-    const fresh = (k: ItemKey) => !seen.has(k) && !!seen.add(k);
-    let doc: Doc;
-    if (kind === 0) {
-      const rows: TierRow[] = [];
-      const rowCount = r.int(MAX_ROWS);
-      for (let i = 0; i < rowCount; i++) {
-        const label = r.str(LEN.label);
-        const items: ItemKey[] = [];
-        for (let n = r.int(MAX_ITEMS); n > 0; n--) {
-          const k = r.item();
-          if (fresh(k)) items.push(k);
-        }
-        rows.push({ label, items });
-      }
-      doc = { kind: "tier", id, title, by, rows, tray: [] };
-    } else {
-      const note = r.str(LEN.note);
-      const color = r.int(SIGN_COLORS - 1);
-      const items: ShopItem[] = [];
+    const readItems = (): Item[] => {
+      const items: Item[] = [];
       for (let n = r.int(MAX_ITEMS); n > 0; n--) {
         const key = r.item();
-        const count = Math.max(1, r.int(MAX_COUNT));
-        if (fresh(key)) items.push({ key, count });
+        const count = kind === "shop" ? Math.max(1, r.int(MAX_COUNT)) : 1;
+        if (!seen.has(key)) items.push({ key, count });
+        seen.add(key);
       }
-      doc = { kind: "shop", id, title, by, note, color, items };
-    }
+      return items;
+    };
+
+    // 版 1（2026-12-25 の最初の版）は、Tier 表にひとことと色が無く、店にコーナーが無い
+    const plain = version === 1 && kind === "tier";
+    const note = plain ? "" : r.str(LEN.note);
+    const color = plain ? 0 : r.int(SIGN_COLORS - 1);
+    const rows: Row[] = [];
+    if (version === 1 && kind === "shop") rows.push({ label: "置いている台", items: readItems() });
+    else for (let n = r.int(MAX_ROWS); n > 0; n--) rows.push({ label: r.str(LEN.label), items: readItems() });
     r.end();
-    return doc;
+    return { kind, id, title, by, note, color, rows };
   } catch {
     return null;
   }

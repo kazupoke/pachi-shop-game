@@ -1,7 +1,8 @@
 /** 自分が作った物と、もらって入れた物。この端末のブラウザの中だけに保存する */
 import { useSyncExternalStore } from "react";
-import { KEY_BY_OLD_ID } from "../data/machines";
-import { LEN, MAX_COUNT, type Doc, type ShopItem } from "./types";
+import { KEY_BY_OLD_ID, renewKeys } from "../data/machines";
+import { allItems } from "./board";
+import { LEN, MAX_COUNT, type Doc, type Item, type Row } from "./types";
 
 export interface Saved {
   doc: Doc;
@@ -24,7 +25,7 @@ function load(): State {
     const text = localStorage.getItem(KEY);
     if (text) {
       const s = JSON.parse(text) as State;
-      if (Array.isArray(s.saved)) return s;
+      if (Array.isArray(s.saved)) return { ...s, saved: s.saved.map((x) => ({ ...x, doc: upgrade(x.doc) })) };
     }
     return { saved: migrateOld(), me: "" };
   } catch {
@@ -32,12 +33,26 @@ function load(): State {
   }
 }
 
+/** 2026-12-25 の最初の版で保存した物を、今の形にする */
+function upgrade(d: Doc & { items?: Item[]; tray?: string[] }): Doc {
+  if (d.rows?.every((r) => r.items.every((i) => typeof i === "object")) && !d.tray) return renewKeys(d);
+  const rows: Row[] = d.items
+    ? [{ label: "置いている台", items: d.items }]
+    : (d.rows as unknown as { label: string; items: string[] }[]).map((r) => ({
+        label: r.label,
+        items: r.items.map((key) => ({ key, count: 1 })),
+      }));
+  if (d.tray?.length) rows.push({ label: "未定", items: d.tray.map((key) => ({ key, count: 1 })) });
+  const { kind, id, title, by, note = "", color = 0 } = d;
+  return renewKeys({ kind, id, title, by, note, color, rows });
+}
+
 /** 前の版の「理想のお店」を 1 軒だけ引き継ぐ。元の保存は消さない */
 function migrateOld(): Saved[] {
   try {
     const old = JSON.parse(localStorage.getItem(OLD_KEY) ?? "null")?.state?.shop;
     if (!old?.entries) return [];
-    const items: ShopItem[] = Object.entries(old.entries as Record<string, number>).flatMap(
+    const items: Item[] = Object.entries(old.entries as Record<string, number>).flatMap(
       ([id, count]) => {
         const key = KEY_BY_OLD_ID.get(id);
         return key ? [{ key, count: Math.min(MAX_COUNT, Math.max(1, Math.floor(count))) }] : [];
@@ -48,7 +63,7 @@ function migrateOld(): Saved[] {
       {
         mine: true,
         at: Date.now(),
-        doc: { kind: "shop", id: newId(), title, by: "", note: "", color: 0, items },
+        doc: { kind: "shop", id: newId(), title, by: "", note: "", color: 0, rows: [{ label: "置いている台", items }] },
       },
     ];
   } catch {
@@ -107,19 +122,16 @@ export function deleteDoc(id: string) {
   set({ ...state, saved: state.saved.filter((s) => s.doc.id !== id) });
 }
 
+const FIRST_ROWS = { tier: ["S", "A", "B", "C", "D"], shop: ["パチンコ", "スロット"] };
+
 export function createDoc(kind: Doc["kind"]): string {
-  const base = { id: newId(), title: "", by: state.me };
-  saveDoc(
-    kind === "tier"
-      ? { ...base, kind, tray: [], rows: ["S", "A", "B", "C", "D"].map((label) => ({ label, items: [] })) }
-      : { ...base, kind, note: "", color: 0, items: [] },
-    true
-  );
-  return base.id;
+  const id = newId();
+  const rows = FIRST_ROWS[kind].map((label) => ({ label, items: [] }));
+  saveDoc({ kind, id, title: "", by: state.me, note: "", color: 0, rows }, true);
+  return id;
 }
 
-const isBlank = (d: Doc) =>
-  !d.title && (d.kind === "shop" ? !d.items.length && !d.note : !d.tray.length && d.rows.every((r) => !r.items.length));
+const isBlank = (d: Doc) => !d.title && !d.note && !allItems(d).length;
 
 /** 作るを押しただけで何も入れなかった物を片付ける */
 export function dropBlank() {

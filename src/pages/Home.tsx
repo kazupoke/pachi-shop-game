@@ -1,31 +1,41 @@
 import { nameOf } from "../components/Share";
-import { shopTotal } from "../components/Bodies";
+import { Picture } from "../components/Tile";
+import { MACHINES } from "../data/machines";
+import { allItems, totalCount } from "../lib/board";
 import { go } from "../lib/nav";
 import { createDoc, useStore, type Saved } from "../lib/store";
-import { tierKeys } from "../lib/tier";
 import type { Doc } from "../lib/types";
 
-function List({ kind, title, make, empty }: { kind: Doc["kind"]; title: string; make: string; empty: string }) {
+const thisYm = new Date().getFullYear() * 100 + new Date().getMonth() + 1;
+/** 何も作っていないときの見本に並べる、いま出たばかりの台 */
+const showcase = (pachinko: boolean) => MACHINES.filter((m) => m.image && m.ym <= thisYm && m.pachinko === pachinko).slice(0, 3);
+const SAMPLES = showcase(true).flatMap((m, i) => [m, showcase(false)[i]].filter(Boolean)).map((m) => m.key);
+
+function List({ kind, title, make, lead }: { kind: Doc["kind"]; title: string; make: string; lead: string }) {
   const { saved } = useStore();
   const list = saved.filter((s) => s.doc.kind === kind).sort((a, b) => b.at - a.at);
   return (
     <section className="list">
-      <div className="list-head">
-        <h2>{title}</h2>
-        <button className="btn main" onClick={() => go("e/" + createDoc(kind))}>
-          {make}
-        </button>
-      </div>
-      {list.length ? (
-        <ul>
-          {list.map((s) => (
-            <li key={s.doc.id}>
-              <Card s={s} />
-            </li>
+      <button className="make" data-kind={kind} onClick={() => go("e/" + createDoc(kind))}>
+        <span className="strip" aria-hidden>
+          {(kind === "shop" ? SAMPLES : [...SAMPLES].reverse()).map((k) => (
+            <Picture k={k} key={k} />
           ))}
-        </ul>
-      ) : (
-        <p className="empty">{empty}</p>
+        </span>
+        <b>{make}</b>
+        <small>{lead}</small>
+      </button>
+      {list.length > 0 && (
+        <>
+          <h2>{title}</h2>
+          <ul>
+            {list.map((s) => (
+              <li key={s.doc.id}>
+                <Card s={s} />
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );
@@ -33,17 +43,23 @@ function List({ kind, title, make, empty }: { kind: Doc["kind"]; title: string; 
 
 function Card({ s }: { s: Saved }) {
   const d = s.doc;
+  const items = allItems(d);
   return (
     <a className="card" href={`#/${s.mine ? "e" : "d"}/${d.id}`}>
-      <span className="swatch" {...(d.kind === "shop" ? { "data-sign": d.color } : { "data-tone": 0 })} aria-hidden />
-      <span className="grow">
+      <span className="card-head">
         <b>{nameOf(d)}</b>
         <small>
-          {d.kind === "shop" ? `${d.items.length} 機種・${shopTotal(d)} 台` : `${tierKeys(d).length} 機種`}
-          {"　"}
-          {s.mine ? "自分" : d.by || "もらった物"}
+          {d.kind === "shop" && `${totalCount(d)}台　`}
+          {items.length}機種　{s.mine ? "自分" : d.by || "もらった物"}
         </small>
       </span>
+      {items.length > 0 && (
+        <span className="strip" aria-hidden>
+          {items.slice(0, 7).map((i) => (
+            <Picture k={i.key} key={i.key} />
+          ))}
+        </span>
+      )}
     </a>
   );
 }
@@ -52,12 +68,12 @@ export function Home() {
   return (
     <main className="page">
       <h1 className="brand">マイパチ店</h1>
-      <List kind="shop" title="店" make="店を作る" empty="置きたい機種を並べて、自分の店を作れます。" />
-      <List kind="tier" title="Tier表" make="Tier表を作る" empty="機種を選んで、S から順に分けられます。" />
+      <List kind="shop" title="店の一覧" make="自分の店を作る" lead="好きな台を並べて、理想のホールに" />
+      <List kind="tier" title="Tier表の一覧" make="Tier表を作る" lead="台を S から順に並べて見せ合う" />
       <p className="sub fine">
         作った物はこの端末の中だけに保存されます。長く開かないとブラウザに消される事があるので、「見せる」のリンクを控えておくと、そこから戻せます。
       </p>
-      <p className="sub fine">個人が作った非公式のページです。機種名・メーカー名は各社のものです。</p>
+      <p className="sub fine">個人が作った非公式のページです。機種の名前・画像は各メーカーの物です。</p>
     </main>
   );
 }
