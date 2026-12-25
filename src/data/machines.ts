@@ -43,7 +43,7 @@ export const MACHINES: Machine[] = (raw as [number, string, string, number, numb
     ym,
     pachinko: pachinko === 1,
     image: image
-      ? `https://cdn.p-town.dmm.com/machines/${id}/200x0/filters:format(webp):no_upscale()/image.jpg`
+      ? `https://cdn.p-town.dmm.com/machines/${id}/400x0/filters:format(webp):no_upscale()/image.jpg`
       : "",
     search: `${normalize(name)} ${normalize(maker)}`,
   }))

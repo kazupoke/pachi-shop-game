@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useRef, useState } from "react";
 import { Shelf } from "../components/Shelf";
+import { Stepper } from "../components/Stepper";
 import { Picture, Tile } from "../components/Tile";
 import { machine } from "../data/machines";
 import * as board from "../lib/board";
@@ -7,7 +8,7 @@ import { encodeDoc } from "../lib/codec";
 import { useDrag, type Over } from "../lib/drag";
 import { go } from "../lib/nav";
 import { saveDoc } from "../lib/store";
-import { LEN, MAX_COUNT, MAX_ITEMS, MAX_ROWS, SIGN_COLORS, type Doc, type ItemKey } from "../lib/types";
+import { LEN, MAX_ITEMS, MAX_ROWS, SIGN_COLORS, type Doc, type ItemKey } from "../lib/types";
 import { DeleteButton } from "./View";
 
 const SIGN_NAMES = ["赤", "青", "緑", "黄", "紫", "黒"];
@@ -21,6 +22,9 @@ export function Edit({ doc }: { doc: Doc }) {
   const [selected, setSelected] = useState<Selected>(null);
   const [wide, setWide] = useState(false);
   const [notice, setNotice] = useState("");
+  /** 0 台にした台。保存からはもう外してあり、別の所を押すまで元の場所に見せておくだけ */
+  const [zero, setZero] = useState<{ key: ItemKey; row: number; index: number } | null>(null);
+  const tuned = useRef<Selected>(null);
   const past = useRef<Doc[]>([]);
 
   const change = (next: Doc) => {
@@ -78,10 +82,34 @@ export function Edit({ doc }: { doc: Doc }) {
         "「1つ戻す」で元に戻せます。"
     );
   };
+  /** 台数を変える。同じ台を続けて変えた分は「1つ戻す」1 回で戻る */
+  const tune = (key: ItemKey, count: number) => {
+    if (tuned.current !== selected) past.current = [...past.current.slice(-29), doc];
+    tuned.current = selected;
+    setNotice("");
+    const at = board.rowOf(doc, key);
+    if (count > 0) saveDoc(board.setCount(at < 0 && zero ? board.put(doc, key, zero.row, zero.index) : doc, key, count), true);
+    else if (at >= 0) {
+      setZero({ key, row: at, index: doc.rows[at].items.findIndex((i) => i.key === key) });
+      saveDoc(board.remove(doc, key), true);
+    }
+  };
+  const tuning = shop && selected && "key" in selected ? selected.key : null;
+  const shown = (i: number) => {
+    const { items } = doc.rows[i];
+    if (!zero || zero.key !== tuning || zero.row !== i || counts.has(zero.key)) return items;
+    return [...items.slice(0, zero.index), { key: zero.key, count: 0 }, ...items.slice(zero.index)];
+  };
   const row = selected && "row" in selected && doc.rows[selected.row] ? selected.row : -1;
 
   return (
-    <div className={`edit${wide ? " wide" : ""}${held ? " dragging" : ""}${item || row >= 0 ? " chosen" : ""}`}>
+    <div
+      className={`edit${wide ? " wide" : ""}${held ? " dragging" : ""}${(item && !shop) || row >= 0 ? " chosen" : ""}`}
+      onClick={(e) => {
+        // 別の所を押したら台数の欄を閉じる（押した先で選び直したときは、そちらを残す）
+        if (tuning && !(e.target as Element).closest(".pop")) setSelected((now) => (now === selected ? null : now));
+      }}
+    >
       <header className="bar">
         <a href="#/" className="bar-back">
           一覧
@@ -156,27 +184,31 @@ export function Edit({ doc }: { doc: Doc }) {
                 )}
                 </div>
                 <ul className="tiles">
-                  {r.items.map((x) => {
+                  {shown(i).map((x) => {
                     const mark = x.key !== held && n++ === spot;
                     return (
                       <Fragment key={x.key}>
                         {mark && <li className="spot" aria-hidden />}
-                        <li>
+                        <li hidden={x.key === held && !!over && over !== "shelf"}>
                           <button
                             className="tile"
                             data-key={x.key}
                             data-held={x.key === held}
-                            aria-pressed={item?.key === x.key}
-                            onClick={() => setSelected(item?.key === x.key ? null : { key: x.key })}
+                            data-zero={x.count === 0}
+                            aria-pressed={(tuning ?? item?.key) === x.key}
+                            onClick={() => setSelected((tuning ?? item?.key) === x.key ? null : { key: x.key })}
                           >
                             <Tile k={x.key} count={shop ? x.count : undefined} />
                           </button>
+                          {tuning === x.key && (
+                            <Stepper name={machine(x.key).name} count={x.count} onChange={(n) => tune(x.key, n)} />
+                          )}
                         </li>
                       </Fragment>
                     );
                   })}
                   {spot >= 0 && spot >= n && <li className="spot" aria-hidden />}
-                  {!r.items.length && spot < 0 && <li className="hint">ここへ引っ張って置く</li>}
+                  {!shown(i).length && spot < 0 && <li className="hint">ここへ引っ張って置く</li>}
                 </ul>
               </section>
             );
@@ -226,7 +258,7 @@ export function Edit({ doc }: { doc: Doc }) {
         </details>
       </main>
 
-      {item && (
+      {item && !shop && (
         <section className="tray" aria-label={`${machine(item.key).name}の操作`}>
           <div className="tray-head">
             <Picture k={item.key} />
@@ -244,34 +276,11 @@ export function Edit({ doc }: { doc: Doc }) {
               閉じる
             </button>
           </div>
-          {shop && (
-            <div className="stepper">
-              {[-10, -1].map((n) => (
-                <button key={n} disabled={item.count <= 1} onClick={() => change(board.setCount(doc, item.key, item.count + n))}>
-                  {n}
-                </button>
-              ))}
-              <input
-                inputMode="numeric"
-                aria-label="台数"
-                value={item.count}
-                onFocus={(e) => e.target.select()}
-                onChange={(e) =>
-                  type(board.setCount(doc, item.key, Number(e.target.value.normalize("NFKC").replace(/\D/g, "").slice(0, 3))))
-                }
-              />
-              {[1, 10].map((n) => (
-                <button key={n} disabled={item.count >= MAX_COUNT} onClick={() => change(board.setCount(doc, item.key, item.count + n))}>
-                  +{n}
-                </button>
-              ))}
-            </div>
-          )}
           <div className="to-rows">
             {doc.rows.map((r, i) => (
               <button
                 key={i}
-                data-tone={shop ? undefined : i % 8}
+                data-tone={i % 8}
                 aria-pressed={board.rowOf(doc, item.key) === i}
                 onClick={() => change(board.put(doc, item.key, i))}
               >
